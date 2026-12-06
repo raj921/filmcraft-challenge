@@ -30,6 +30,10 @@ FILMCRAFT_BIN="$HOME/.local/opt/filmcraft-cli-0.21.0-macos-universal/filmcraft-c
 
 This release has no Whisper, so captions and dead-air cuts are dropped with a note in the UI; trim, 2× speed and 9:16 reframe are verified end to end. `EDITOR_IMPL=fake` still selects the stub editor for tests.
 
+## Dev server hiccups
+
+If pages 500 with `Module not found: Can't resolve 'macro-….css'`, the Spectrum macro cache in `web/.next` is stale: stop the dev server, delete `web/.next`, restart with `npm --prefix web run dev -- -p 3100`.
+
 ## Plan
 
 - **Day 1 (6 Dec):** the full path end to end. Upload, then an OpenRouter plan, then the worker running `filmcraft-cli`, then an export to Blob, then playback. Deploy to Vercel and the worker host the same day.
