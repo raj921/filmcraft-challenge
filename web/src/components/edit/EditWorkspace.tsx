@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { TextArea } from "@react-spectrum/s2/TextArea";
+import { ClientTextArea as TextArea } from "@/components/ClientTextArea";
 import { Button } from "@react-spectrum/s2/Button";
 import { ButtonGroup } from "@react-spectrum/s2/ButtonGroup";
 import { ActionButton } from "@react-spectrum/s2/ActionButton";

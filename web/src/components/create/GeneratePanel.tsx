@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { TextArea } from "@react-spectrum/s2/TextArea";
+import { ClientTextArea as TextArea } from "@/components/ClientTextArea";
 import { Picker, PickerItem } from "@react-spectrum/s2/Picker";
 import { SegmentedControl, SegmentedControlItem } from "@react-spectrum/s2/SegmentedControl";
 import { Button } from "@react-spectrum/s2/Button";
