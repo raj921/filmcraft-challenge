@@ -30,6 +30,8 @@ FILMCRAFT_BIN="$HOME/.local/opt/filmcraft-cli-0.21.0-macos-universal/filmcraft-c
 
 This release has no Whisper, so captions and dead-air cuts are dropped with a note in the UI; trim, 2× speed and 9:16 reframe are verified end to end. `EDITOR_IMPL=fake` still selects the stub editor for tests.
 
+Planner chain: DeepSeek (`deepseek-chat`, when `DEEPSEEK_API_KEY` is set) → OpenRouter free-model list (`OPENROUTER_API_KEY`) → deterministic rules. Landing stock footage is from Coverr (free licence).
+
 ## Dev server hiccups
 
 If pages 500 with `Module not found: Can't resolve 'macro-….css'`, the Spectrum macro cache in `web/.next` is stale: stop the dev server, delete `web/.next`, restart with `npm --prefix web run dev -- -p 3100`.

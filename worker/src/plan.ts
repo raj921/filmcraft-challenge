@@ -130,15 +130,27 @@ function planTool(ai: boolean) {
 
 export type ModelPlan = { steps: Step[]; model: string };
 
-/** One OpenRouter call; `models` lets OpenRouter fall through the list on errors and rate limits. */
+/**
+ * One chat-completions call with the forced submit_plan tool.
+ * Default target is OpenRouter (`models` list falls through on errors); pass `endpoint`+`model`
+ * for a direct provider such as DeepSeek (`deepseek-chat`), which is the preferred planner when its key is set.
+ */
 export async function modelPlan(
   request: string,
   seconds: number,
-  opts: { ai: boolean; key: string; models?: string[]; fetch?: typeof fetch; sleep?: (ms: number) => Promise<void> },
+  opts: {
+    ai: boolean;
+    key: string;
+    models?: string[];
+    endpoint?: string;
+    model?: string;
+    fetch?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
+  },
 ): Promise<ModelPlan> {
   const doFetch = opts.fetch ?? fetch;
   const body = JSON.stringify({
-    models: opts.models ?? FREE_MODELS,
+    ...(opts.model ? { model: opts.model } : { models: opts.models ?? FREE_MODELS }),
     messages: [
       { role: "system", content: SYSTEM },
       { role: "user", content: `Clip length: ${seconds} s.\nRequest: ${request.slice(0, 500)}` },
@@ -149,7 +161,7 @@ export async function modelPlan(
   });
   const json = await retry(
     async () => {
-      const res = await doFetch("https://openrouter.ai/api/v1/chat/completions", {
+      const res = await doFetch(opts.endpoint ?? "https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${opts.key}`, "Content-Type": "application/json" },
         body,

@@ -96,6 +96,30 @@ test("modelPlan validates the model's tool call and reports which model answered
   assert.deepEqual(p.steps.map((s) => s.tool), ["remove_pauses"]); // unknown tool dropped; trim to the full clip is no step
 });
 
+test("modelPlan can target DeepSeek's endpoint with a single model", async () => {
+  let url = "";
+  let sent: { model?: string; models?: unknown } = {};
+  const fake = async (u: string, init?: RequestInit) => {
+    url = u;
+    sent = JSON.parse(String(init?.body ?? "{}"));
+    return Response.json({
+      model: "deepseek-chat",
+      choices: [{ message: { tool_calls: [{ function: { arguments: JSON.stringify({ steps: [{ tool: "caption", label: "Add captions" }] }) } }] } }],
+    });
+  };
+  const p = await modelPlan("add captions please", 20, {
+    ai: false,
+    key: "k",
+    fetch: fake as typeof fetch,
+    endpoint: "https://api.deepseek.com/chat/completions",
+    model: "deepseek-chat",
+  });
+  assert.equal(url, "https://api.deepseek.com/chat/completions");
+  assert.equal(sent.model, "deepseek-chat");
+  assert.equal(sent.models, undefined);
+  assert.deepEqual(p.steps.map((s) => s.tool), ["caption"]);
+});
+
 test("retry backs off on 429/5xx with jitter and gives up on 4xx", async () => {
   const waits: number[] = [];
   const sleep = async (ms: number) => void waits.push(ms);

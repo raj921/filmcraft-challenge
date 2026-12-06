@@ -21,7 +21,8 @@ export function Navbar() {
   const path = usePathname();
   const router = useRouter();
   const { scheme, toggle } = useScheme();
-  const current = LINKS.find((l) => path.startsWith(l.href))?.href ?? "/create";
+  const current = LINKS.find((l) => path.startsWith(l.href))?.href ?? (path.startsWith("/app") ? "" : "/create");
+  if (path === "/") return null; // the landing page carries its own FramePilot navigation
 
   return (
     <header
@@ -37,7 +38,7 @@ export function Navbar() {
         backgroundColor: "layer-1",
       })}
     >
-      <span className={style({ font: "title", color: "title" })}>Cutroom</span>
+      <span className={style({ font: "title", color: "title" })}>FramePilot</span>
       <nav aria-label="Main">
         <ToggleButtonGroup
           aria-label="Main"

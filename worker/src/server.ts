@@ -20,6 +20,7 @@ export type Deps = {
   editor: Editor;
   dataDir: string;
   openRouterKey?: string;
+  deepSeekKey?: string;
   origins?: string[];
   log?: (o: object) => void;
   maxQueue?: number;
@@ -104,7 +105,7 @@ export function createApp(d: Deps) {
   });
 
   app.get("/health", async (c) =>
-    c.json({ ok: true, editor: d.editor.name, ready: await d.editor.ready(), queue: d.store.depth(), planner: d.openRouterKey ? "model" : "rules" }),
+    c.json({ ok: true, editor: d.editor.name, ready: await d.editor.ready(), queue: d.store.depth(), planner: d.deepSeekKey ? "deepseek" : d.openRouterKey ? "model" : "rules" }),
   );
 
   app.put("/uploads", rateLimit(10, 10 / 60), async (c) => {
@@ -128,7 +129,7 @@ export function createApp(d: Deps) {
     if (!request || request.length > 500) return c.json({ error: "Describe the edit in 1 to 500 characters." }, 400);
     if (!(seconds > 0 && seconds <= MAX_SECONDS)) return c.json({ error: `Clips can be up to ${MAX_SECONDS} s.` }, 400);
 
-    const key = sha256(JSON.stringify([request.toLowerCase(), seconds, FREE_MODELS, AI_SEGMENTS]));
+    const key = sha256(JSON.stringify([request.toLowerCase(), seconds, FREE_MODELS, AI_SEGMENTS, d.deepSeekKey ? "deepseek-chat" : "openrouter"]));
     const skippedLabels = (all: Step[], runnable: Step[]) => all.filter((s) => !runnable.some((r) => r.id === s.id)).map((s) => s.label);
     const hit = d.store.getPlan(key);
     if (hit) {
@@ -137,19 +138,31 @@ export function createApp(d: Deps) {
       return c.json({ ...cached, steps, skipped: skippedLabels(cached.steps, steps), cached: true });
     }
 
-    let out: { steps: Step[]; planner: "model" | "rules"; model: string };
-    if (d.openRouterKey && Date.now() >= breakerUntil) {
+    let out: { steps: Step[]; planner: "model" | "rules"; model: string } | undefined;
+    // DeepSeek first when its key is set (native tool calling, cheap); OpenRouter's free-model list is the fallback.
+    if (d.deepSeekKey) {
+      try {
+        const p = await modelPlan(request, seconds, {
+          ai: AI_SEGMENTS,
+          key: d.deepSeekKey,
+          endpoint: "https://api.deepseek.com/chat/completions",
+          model: "deepseek-chat",
+        });
+        out = { steps: p.steps, planner: "model", model: p.model };
+      } catch (e) {
+        log({ event: "planner.fallback", provider: "deepseek", error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    if (!out && d.openRouterKey && Date.now() >= breakerUntil) {
       try {
         const p = await modelPlan(request, seconds, { ai: AI_SEGMENTS, key: d.openRouterKey });
         out = { steps: p.steps, planner: "model", model: p.model };
       } catch (e) {
         breakerUntil = Date.now() + 60_000;
-        log({ event: "planner.fallback", error: e instanceof Error ? e.message : String(e) });
-        out = { steps: rulesPlan(request, seconds, { ai: AI_SEGMENTS }), planner: "rules", model: "rules" };
+        log({ event: "planner.fallback", provider: "openrouter", error: e instanceof Error ? e.message : String(e) });
       }
-    } else {
-      out = { steps: rulesPlan(request, seconds, { ai: AI_SEGMENTS }), planner: "rules", model: "rules" };
     }
+    if (!out) out = { steps: rulesPlan(request, seconds, { ai: AI_SEGMENTS }), planner: "rules", model: "rules" };
     const runnable = await available(out.steps); // drop steps this editor build cannot run (e.g. no Whisper)
     const skipped = skippedLabels(out.steps, runnable);
     out.steps = runnable;
@@ -238,6 +251,7 @@ if (import.meta.main) {
   const app = createApp({
     store, runner, editor, dataDir, log,
     openRouterKey: process.env.OPENROUTER_API_KEY || undefined,
+    deepSeekKey: process.env.DEEPSEEK_API_KEY || undefined,
     origins: process.env.WEB_ORIGIN?.split(",").map((s) => s.trim()).filter(Boolean),
   });
   const port = Number(process.env.PORT ?? 8787);
